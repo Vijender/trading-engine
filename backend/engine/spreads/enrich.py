@@ -35,11 +35,14 @@ def enrich_spread(spread: CreditSpread, underlying_price, iv_rank, iv):
     spread.iv = iv
 
     # 5. Credit
-    spread.credit = (spread.bid + spread.ask) / 2
     spread.max_gain = spread.credit
 
     # 6. Risk/Reward
     spread.max_loss = spread.width - spread.credit
+    print(f"{spread.width} {spread.credit}")
+
+    print(f"{spread.max_gain} {spread.max_loss}")
+
     if spread.max_loss > 0:
         spread.risk_reward = spread.max_gain / spread.max_loss
     else:

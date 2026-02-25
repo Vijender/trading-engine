@@ -30,7 +30,6 @@ def build_expiry_comparison_for_ticker(ticker: str):
             ticker=ticker,
             iv=snapshot.iv,
             iv_rank=snapshot.iv_rank,
-            sma20=snapshot.sma20,
             weeks_out=weeks_out,
             otm_percent=None,
             width=5

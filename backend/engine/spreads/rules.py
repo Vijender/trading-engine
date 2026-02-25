@@ -66,16 +66,25 @@ def evaluate_trade(snapshot: MarketSnapshot, spread: CreditSpread, overall_score
     return final_score, []
 
 def final_decision(spread, overall_score, ai_score):
-    # 1. Hard filters
+
+    # OTM filter
+    rules = TICKER_RULES.get(spread.ticker, {"min_otm_percent": 5.0})
+    risk_reward = rules["max_risk_reward"]
+
+# 1. Hard filters
     if spread.has_earnings:
         return "SKIP"
     if spread.iv_rank < 20:
         return "SKIP"
-    if spread.otm_percent < 5:
+
+    if spread.otm_percent is None:
+        return "SKIP"
+
+    if spread.otm_percent < rules["min_otm_percent"]:
         return "SKIP"
     if spread.bid_ask_width_pct > 6:
         return "SKIP"
-    if spread.risk_reward < 0.30:
+    if spread.risk_reward > risk_reward:
         return "SKIP"
 
     # ITM check

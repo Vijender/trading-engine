@@ -1,34 +1,34 @@
 
 TICKER_RULES = {
     "MU": {
-        "weeks_out": [1,2,3,4,5],
+        "weeks_out": [2,3,4,5],
         "min_otm_percent": 10,
         "max_risk_reward": 3.0
     },
     "NVDA": {
-        "weeks_out": [1,2,3,4,5],
+        "weeks_out": [2,3,4,5],
         "min_otm_percent": 8,
-        "max_risk_reward": 3.0
+        "max_risk_reward": 2.75
     },
     "AMD": {
-        "weeks_out": [1,2,3,4],
+        "weeks_out": [2,3,4],
         "min_otm_percent": 9,
         "max_risk_reward": 3.0
     },
     "SPY": {
-        "weeks_out": [2,3,4,5,6,7],
+        "weeks_out": [2,3,4],
         "min_otm_percent": 5,
         "max_risk_reward": 2.5
     },
     "QQQ": {
-        "weeks_out": [2,3,4,5,6,7],
+        "weeks_out": [2,3,4],
         "min_otm_percent": 6,
         "max_risk_reward": 2.5
     },
     "SNDK": {
-        "weeks_out": [1,2,3,4,5],
+        "weeks_out": [2,3,4,5],
         "min_otm_percent": 6,
-        "max_risk_reward": 2.5
+        "max_risk_reward": 3.0
     }
 }
 
@@ -39,7 +39,7 @@ GLOBAL_RULES = {
     "max_ticker_positions": 2,
     "target_profit_pct": 0.5 # 50%
 }
-PRESELECTED_TICKERS = {"AMD","MU","NVDA","SPY","QQQ","SNDK"}
+PRESELECTED_TICKERS = {"AMD","MU","NVDA","SNDK", "SPY", "QQQ"}
 weeks_out = [1, 2, 3, 4, 5, 6]
 
 

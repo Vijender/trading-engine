@@ -98,7 +98,5 @@ def get_snapshot_from_yahoo(ticker: str) -> MarketSnapshot:
         days_to_earnings=int(days_to_earnings),
         today_move_pct=float(today_move_pct),
         iv=iv_today,
-        iv_rank=iv_rank,
-        sma20=0,
-        sma50=0
+        iv_rank=iv_rank
     )

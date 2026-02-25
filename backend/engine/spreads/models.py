@@ -8,8 +8,7 @@ class MarketSnapshot:
     iv_rank: float
     days_to_earnings: int
     today_move_pct: float
-    sma20: int
-    sma50: int
+
 
 
 @dataclass

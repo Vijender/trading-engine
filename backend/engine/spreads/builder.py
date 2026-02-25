@@ -7,18 +7,22 @@ from backend.engine.spreads.scoring import compute_ai_score, compute_liquidity_s
 from datetime import datetime
 from backend.engine.spreads.spread_type_selector import auto_select_option_type
 
-def compute_credit(puts, short_strike, long_strike):
-    short_row = puts[puts['strike'] == short_strike]
-    long_row  = puts[puts['strike'] == long_strike]
+def compute_credit(chain, short_strike, long_strike):
+    short_row = chain[chain['strike'] == short_strike]
+    long_row  = chain[chain['strike'] == long_strike]
+
     if short_row.empty or long_row.empty:
         return None
+
     short_mid = get_mid(short_row['bid'].iloc[0], short_row['ask'].iloc[0])
     long_mid  = get_mid(long_row['bid'].iloc[0], long_row['ask'].iloc[0])
 
     if short_mid is None or long_mid is None:
         return None
 
+    print(f"short mid {short_mid } long mid {long_mid}")
     return short_mid - long_mid
+
 
 def compute_dte(expiry):
     exp = datetime.fromisoformat(expiry)
@@ -92,7 +96,7 @@ def build_call_put_credit_spread(option_type, chain, ticker, width, expiry, shor
 
     return spread
 
-def build_credit_spread(ticker, iv_rank, iv, sma20=None, weeks_out=None, otm_percent=None, width=None):
+def build_credit_spread(ticker, iv_rank, iv, weeks_out=None, otm_percent=None, width=None):
     rules = TICKER_RULES.get(ticker, {})
     # Override user inputs with config defaults if not provided
     weeks_out = weeks_out or rules.get("weeks_out", 3)
