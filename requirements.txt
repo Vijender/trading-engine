@@ -1,0 +1,13 @@
+scipy
+ucide-react
+langchain
+langchain-openai
+langchain-text-splitters
+langchain_google_genai
+langchain-community
+faiss-cpu
+openai
+python-dotenv
+fastapi
+uvicorn
+python-multipart
