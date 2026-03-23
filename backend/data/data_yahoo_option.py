@@ -1,6 +1,13 @@
 import yfinance as yf
 from datetime import datetime, date, timedelta
+from typing import List, Literal, Optional, Tuple
+import logging
+import json
+from core.logger import get_logger
+logger = get_logger(__name__)
 
+def get_option_chain_yf(ticker, expiry):
+     return get_option_chain(ticker, expiry)
 
 def get_option_chain(ticker, expiry):
     t = yf.Ticker(ticker)
@@ -12,26 +19,43 @@ def get_mid(bid, ask):
         return None
     return (bid + ask) / 2
 
-def get_bid_ask(puts, strike):
-    row = puts[puts['strike'] == strike]
+def get_bid_ask(chain, strike):
+    row = chain[chain['strike'] == strike]
     if row.empty :
         return None
     bid = row['bid'].iloc[0]
     ask = row['ask'].iloc[0]
 
+    if bid == 0 and ask == 0:
+        return None
     return bid, ask
 
+def pick_expiry_yf(ticker, weeks_out) :
+    return pick_expiry(ticker, weeks_out)
+
 def pick_expiry(ticker, weeks_out) :
-    data = yf.Ticker(ticker)
-    expirations = data.options
+    try:
+        t=yf.Ticker(ticker)
+        expirations = t.options
+        target_date = datetime.today() + timedelta(weeks=weeks_out)
 
-    target_date = datetime.today() + timedelta(weeks=weeks_out)
+        # Convert String to Date Time
+        exp_dates = [datetime.strptime(e, "%Y-%m-%d") for e in expirations]
 
-    # Convert String to Date Time
-    exp_dates = [datetime.strptime(e, "%Y-%m-%d") for e in expirations]
-
-    # Pick the expiry closest to target_date
-    best = min(exp_dates, key=lambda d: abs(d - target_date))
+        # Pick the expiry closest to target_date
+        best = min(exp_dates, key=lambda d: abs(d - target_date))
+        logger.info(json.dumps({
+            "module": "yahoo options",
+            "ticker": ticker,
+            "best": str(best.strftime("%Y-%m-%d"))
+        }))
+    except Exception as e:
+        logger.error(json.dumps({
+            "module": "yahoo options",
+            "ticker": ticker,
+            "error": str(e)
+        }))
+        return None
 
     return best.strftime("%Y-%m-%d")
 
@@ -55,7 +79,3 @@ def get_earnings_date(ticker: str) -> date | None:
         return None
     except Exception:
         return None
-
-
-expiry_date = pick_expiry("MU", 2)
-result2 = get_option_chain("MU", expiry_date)

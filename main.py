@@ -1,7 +1,7 @@
 from backend.data.data_yahoo import  get_snapshot_from_yahoo
 from backend.engine.spreads.builder import build_credit_spread
 from backend.engine.spreads.rules import evaluate_trade
-from backend.engine.spreads.expiry_analysis import build_expiry_comparison_for_ticker
+from backend.engine.spreads.scanner import build_expiry_comparison_for_ticker
 def main():
     # For today: hardcode one example. Later: plug in real data.
     ticker = "MU"

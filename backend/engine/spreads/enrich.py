@@ -4,6 +4,9 @@ from datetime import datetime
 from backend.data.data_yahoo_option import get_earnings_date
 from math import log, sqrt, exp
 from scipy.stats import norm
+from core.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 def compute_delta(S, K, T, r, iv, option_type):
@@ -39,9 +42,6 @@ def enrich_spread(spread: CreditSpread, underlying_price, iv_rank, iv):
 
     # 6. Risk/Reward
     spread.max_loss = spread.width - spread.credit
-    print(f"{spread.width} {spread.credit}")
-
-    print(f"{spread.max_gain} {spread.max_loss}")
 
     if spread.max_loss > 0:
         spread.risk_reward = spread.max_gain / spread.max_loss

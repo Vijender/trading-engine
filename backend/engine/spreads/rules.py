@@ -1,12 +1,14 @@
 from backend.engine.spreads.models import MarketSnapshot, CreditSpread
-from backend.configs.config import GLOBAL_RULES, TICKER_RULES
-from backend.data.data_yahoo_option import  get_mid
+from backend.configs.config import TICKER_RULES
+from core.logger import get_logger
+
+logger = get_logger(__name__)
 
 def passes_earnings_filter(snapshot: MarketSnapshot) -> bool:
-    return snapshot.days_to_earnings >= GLOBAL_RULES["min_days_to_earnings"]
+    return snapshot.days_to_earnings >= TICKER_RULES["DEFAULT"]["min_days_to_earnings"]
 
 def passes_iv_filter(snapshot: MarketSnapshot) -> bool:
-    return snapshot.iv_rank >= GLOBAL_RULES["min_iv_rank"]
+    return snapshot.iv_rank >= TICKER_RULES["DEFAULT"]["min_iv_rank"]
 
 def passes_move_filter(snapshot: MarketSnapshot) -> bool:
     # avoid days like MU -50%
@@ -19,18 +21,22 @@ def passes_otm_filter(snapshot: MarketSnapshot, spread: CreditSpread) -> bool:
     return otm >= min_otm
 
 def passes_risk_reward(spread: CreditSpread) -> bool:
-    return spread.risk_reward <= GLOBAL_RULES["max_risk_reward"]
+    return spread.risk_reward <= TICKER_RULES["DEFAULT"]["max_risk_reward"]
 
 def evaluate_trade(snapshot: MarketSnapshot, spread: CreditSpread, overall_score, ai_score):
     reasons = []
-    # Override user inputs with config defaults if not provided
+
+    if snapshot.ticker not in TICKER_RULES:
+        logger.info(f"Using DEFAULT_RULES for {snapshot.ticker}")
+
+    rules = {**TICKER_RULES["DEFAULT"], **TICKER_RULES.get(snapshot.ticker, {})}
 
     # Earnings filter
-    if snapshot.days_to_earnings < GLOBAL_RULES["min_days_to_earnings"]:
+    if snapshot.days_to_earnings < rules["min_days_to_earnings"]:
         reasons.append(f"Earnings too close ({snapshot.days_to_earnings} days)")
 
     # IV filter
-    if snapshot.iv_rank < GLOBAL_RULES["min_iv_rank"]:
+    if snapshot.iv_rank < rules["min_iv_rank"]:
         reasons.append(f"IV Rank too low ({snapshot.iv_rank})")
 
     # Move filter
@@ -38,7 +44,6 @@ def evaluate_trade(snapshot: MarketSnapshot, spread: CreditSpread, overall_score
         reasons.append(f"Underlying moved too much today ({snapshot.today_move_pct:.2f}%)")
 
     # OTM filter
-    rules = TICKER_RULES.get(snapshot.ticker, {"min_otm_percent": 5.0})
     min_otm = rules["min_otm_percent"]
     otm = spread.otm_percent
     risk_reward = rules["max_risk_reward"]
@@ -67,64 +72,76 @@ def evaluate_trade(snapshot: MarketSnapshot, spread: CreditSpread, overall_score
 
 def final_decision(spread, overall_score, ai_score):
 
-    # OTM filter
-    rules = TICKER_RULES.get(spread.ticker, {"min_otm_percent": 5.0})
-    risk_reward = rules["max_risk_reward"]
+    # Load ticker rules or fallback
+    rules = {**TICKER_RULES["DEFAULT"], **TICKER_RULES.get(spread.ticker, {})}
+    min_otm = rules["min_otm_percent"]
+    max_rr  = rules["max_risk_reward"]
+    min_iv  = rules.get("min_iv_rank", 20)
+    max_ba  = rules.get("max_bid_ask_pct", 6.0)
+    min_liq = rules.get("min_liquidity_score", 4.0)
 
-# 1. Hard filters
+    # 1. Hard filters
     if spread.has_earnings:
         return "SKIP"
-    if spread.iv_rank < 20:
+
+    if spread.iv_rank < min_iv:
         return "SKIP"
 
     if spread.otm_percent is None:
         return "SKIP"
 
-    if spread.otm_percent < rules["min_otm_percent"]:
+    if spread.otm_percent < min_otm:
         return "SKIP"
-    if spread.bid_ask_width_pct > 6:
+
+    if spread.bid_ask_width_pct > max_ba:
         return "SKIP"
-    if spread.risk_reward > risk_reward:
+
+    # NEW: Liquidity hard filter
+    if hasattr(spread, "liquidity_score"):
+        if spread.liquidity_score < min_liq:
+            return "SKIP"
+
+    if spread.risk_reward > max_rr:
         return "SKIP"
 
     # ITM check
     if spread.option_type == "PUT" and spread.short_strike > spread.underlying_price:
         return "SKIP"
+
     if spread.option_type == "CALL" and spread.short_strike < spread.underlying_price:
         return "SKIP"
 
-    # 2. EV hard filter
+    # EV filter
     if spread.ev <= 0:
         return "SKIP"
 
-    # 3. AI Score safety gate
-    if ai_score < 6.0:
+    # 2. Score gates
+    if ai_score < rules.get("ai_score_gate", 6.0):
         return "SKIP"
 
-    # 4. Overall score quality gate
-    if overall_score < 6.0:
+    if overall_score < rules.get("overall_score_gate", 6.0):
         return "SKIP"
 
-    # 5. Combined score
     final_score = 0.7 * overall_score + 0.3 * ai_score
 
-    # 6. Combined score gate
-    if final_score < 6.5:
+    if final_score < rules.get("combined_score_gate", 6.5):
         return "SKIP"
 
-    # 7. EV decision influence
-    if spread.ev >= 1.0 and final_score >= 7.0:
+    # 3. EV influence
+    trade_thresh = rules["decision_thresholds"]["trade"]
+    watch_thresh = rules["decision_thresholds"]["watch"]
+
+    if spread.ev >= rules.get("ev_trade_min", 1.0) and final_score >= trade_thresh:
         return "TRADE"
 
-    if 0 < spread.ev < 1.0 and final_score >= 6.5:
+    if 0 < spread.ev < 1.0 and final_score >= watch_thresh:
         return "WATCH"
 
-    # Default
-    if final_score < 6.5:
-        return "SKIP"
-    if final_score >= 7.5:
+    # 4. Default fallback
+    if final_score >= trade_thresh:
         return "TRADE"
-    if final_score >= 6.5:
+
+    if final_score >= watch_thresh:
         return "WATCH"
 
     return "SKIP"

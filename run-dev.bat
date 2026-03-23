@@ -1,0 +1,6 @@
+@echo off
+echo Starting FastAPI backend...
+start cmd /k "uvicorn backend.api.main:app --reload --port 8009"
+
+echo Starting Next.js UI...
+start cmd /k "cd frontend && npm run dev"

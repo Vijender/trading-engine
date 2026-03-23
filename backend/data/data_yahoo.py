@@ -2,6 +2,9 @@ import numpy as np
 import yfinance as yf
 from backend.engine.spreads.models import MarketSnapshot
 import pandas as pd
+from core.logger import get_logger
+
+logger = get_logger(__name__)
 
 def extract_earnings_date(earnings):
     # Case 1: DataFrame
@@ -71,24 +74,25 @@ def compute_iv_rank(ticker):
 def get_snapshot_from_yahoo(ticker: str) -> MarketSnapshot:
 
     data = yf.Ticker(ticker)
-    hist = data.history(period="2d")
+    hist = data.history(period="2y", interval="1d")
 
-
-    if len(hist) < 2:
-        raise ValueError("Not enough data returned from Yahoo")
-
-    price = hist["Close"].iloc[-1]
-    prev_price = hist["Close"].iloc[-2]
+    price = data.history_metadata["regularMarketPrice"]
+    prev_price = data.history_metadata["chartPreviousClose"]
     today_move_pct = (price - prev_price) / prev_price * 100
 
     # Earnings date
-    earnings = data.calendar
-    earnings_date = extract_earnings_date(earnings)
 
-    if earnings_date:
-        days_to_earnings = (earnings_date - hist.index[-1].date()).days
-    else:
-        days_to_earnings = 999
+    info = data.info
+    skip_earnings = False
+    if info.get("quoteType") == "ETF":
+        skip_earnings = True
+
+    days_to_earnings = 999
+    if not skip_earnings:
+        earnings = data.calendar
+        earnings_date = extract_earnings_date(earnings)
+        if earnings_date:
+            days_to_earnings = (earnings_date - hist.index[-1].date()).days
 
     iv_today, iv_rank = compute_iv_rank(ticker)
 

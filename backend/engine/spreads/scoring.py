@@ -1,5 +1,8 @@
 
 from backend.engine.spreads.models import CreditSpread
+from core.logger import get_logger
+
+logger = get_logger(__name__)
 
 def grade_from_score(score):
     if score >= 8: return "A"

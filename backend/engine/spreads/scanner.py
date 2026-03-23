@@ -3,6 +3,9 @@ from backend.configs.config import TICKER_RULES, PRESELECTED_TICKERS
 from backend.engine.spreads.builder import build_credit_spread
 from backend.engine.spreads.scoring import compute_ai_score, compute_overall_score, compute_color, grade_from_score
 from backend.engine.spreads.rules import evaluate_trade
+from core.logger import get_logger
+
+logger = get_logger(__name__)
 
 def get_credit_spread_category(option_type):
     if option_type == "PUT":
@@ -12,25 +15,24 @@ def get_credit_spread_category(option_type):
     else:
         return "Unknown"
 
-def build_expiry_comparison_for_ticker(ticker: str):
 
-    # 1. Fetch snapshot ONCE
-    snapshot = get_snapshot_from_yahoo(ticker)
-    print(f"{snapshot}")
-
-    # 2. Load rules ONCE
+def get_weeks_out(ticker: str):
     rules = TICKER_RULES.get(ticker, {})
+    return rules.get("weeks_out", TICKER_RULES["DEFAULT"]["weeks_out"])
 
-    weeks_out_list = rules.get("weeks_out", [])
+
+def build_expiry_comparison_for_ticker(ticker: str):
+    # Snapshot
+    snapshot = get_snapshot_from_yahoo(ticker)
+    # 2. Load rules ONCE
+    weeks_out_list = get_weeks_out(ticker)
 
     rows = []
-    for weeks_out in weeks_out_list:
+    for w in weeks_out_list:
         # compute expiry, strikes, credit, etc.
         spreads = build_credit_spread(
             ticker=ticker,
-            iv=snapshot.iv,
-            iv_rank=snapshot.iv_rank,
-            weeks_out=weeks_out,
+            weeks_out=w,
             otm_percent=None,
             width=5
         )
@@ -59,12 +61,11 @@ def build_expiry_comparison_for_ticker(ticker: str):
             final_reason =  ", ".join(reasons) if reasons else "All rules passed"
             color = compute_color(decision)
 
-
             rows.append({
                 "option_type":spread.option_type,
                 "option_type_desc":get_credit_spread_category(spread.option_type),
                 "expiry": expiry,
-                "weeks_out": weeks_out,
+                "weeks_out": w,
                 "short_strike": short_strike,
                 "long_strike": long_strike,
                 "otm_percent": otm_percent,
@@ -79,6 +80,9 @@ def build_expiry_comparison_for_ticker(ticker: str):
                 "grade": grade_from_score(overall_score),
                 "reasons" : final_reason
             })
+
+    if not rows:
+        return None
 
     #Tradable decision
     tradable = [r for r in rows if r.get("decision") == "TRADE"]
